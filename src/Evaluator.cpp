@@ -1,5 +1,15 @@
-// Evaluator.cpp —— Stage 3：AST → 值（不含尾调用优化；TCO 见 Stage 6）
+// Evaluator.cpp —— Stage 6：在 Stage 3 的基础上加入尾调用优化（Bonus A，proper tail recursion）
 //
+// 思路：trampoline（蹦床）。
+//   * 位于尾位置的调用不在 C++ 里直接递归，而是返回 EvalResult(TailCall{过程, 实参, 环境})；
+//   * evaluate()/apply() 里有一个 while 循环：只要拿到的是 TailCall，就在**同一层** C++ 栈帧里
+//     继续调用下一个过程，直到得到真正的值 Datum。
+//   * 尾位置的传播：顶层表达式、过程体最后一个表达式是尾位置；if 把尾位置传给被选中的分支，
+//     begin 传给最后一个表达式；运算符、运算对象、define/set! 的值都不是尾位置。
+//     cond / and / or / let / 宏展开后都变成 if / begin / lambda 调用，所以自动获得同样的性质。
+// 与 Stage 3 的差异只在：ClosureProcedure::apply、evaluate、apply、IfNode/BeginNode（不变）、ApplicationNode。
+//
+// ----（以下为 Stage 3 原说明）----
 // 本文件分四块：
 //   1. EvalResult / ProcedureDatum 等官方接口的实现
 //   2. 过程调用：PrimitiveProcedure::apply、ClosureProcedure::apply、Evaluator::apply
@@ -78,7 +88,8 @@ namespace Evaluator {
             frame->add(list_from(std::vector<Datum>(arguments.begin() + static_cast<long>(required), arguments.end())));
 
         for (size_t i = 0; i + 1 < body.size(); ++i) evaluate(*body[i], *frame, false);
-        return EvalResult(evaluate(*body.back(), *frame, true));
+        // Stage 6：最后一个表达式在尾位置，直接把它的 EvalResult（可能是 TailCall）交回给蹦床
+        return body.back()->eval(*frame, true);
     }
 
     namespace {
@@ -89,10 +100,14 @@ namespace Evaluator {
             return as<ProcedureDatum>(value);
         }
 
+        // Stage 6：蹦床循环。每轮最多一次 apply，调用链再长也只占用常数层 C++ 栈。
         Datum unwrap(EvalResult result)
         {
-            if (auto* value = std::get_if<Datum>(&result.result)) return std::move(*value);
-            throw SchemeException::Fatal_Error("unexpected TailCall: tail calls are not enabled in this stage");
+            while (auto* call = std::get_if<TailCall>(&result.result)) {
+                TailCall next = std::move(*call);  // 先搬走，再覆盖 result
+                result = as_procedure(next.procedure)->apply(next.arguments, *next.environment);
+            }
+            return std::get<Datum>(std::move(result.result));
         }
     }
 
@@ -169,13 +184,15 @@ namespace AST {
             parameters, rest_parameter, body, env.shared_from_this())));
     }
 
-    EvalResult ApplicationNode::eval(Frame::Env& env, bool) const
+    EvalResult ApplicationNode::eval(Frame::Env& env, bool tail_position) const
     {
         // 先求值运算符，再从左到右求值运算对象
         Datum procedure = Evaluator::evaluate(*operator_, env, false);
         std::vector<Datum> arguments;
         arguments.reserve(operands.size());
         for (const ASTNode& operand : operands) arguments.push_back(Evaluator::evaluate(*operand, env, false));
+        // Stage 6：尾位置不立即调用，而是把"下一步要做的调用"交给外层蹦床
+        if (tail_position) return EvalResult::tail_call(std::move(procedure), std::move(arguments), env.shared_from_this());
         return EvalResult(Evaluator::apply(procedure, arguments, env));
     }
 }

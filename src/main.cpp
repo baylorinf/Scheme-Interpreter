@@ -1,3 +1,4 @@
+// Bonus 选择：A 尾递归（proper tail recursion，实现见 src/Evaluator.cpp 的 TailCall 蹦床）
 // main.cpp —— Stage 5：交互循环（REPL = Read-Eval-Print Loop），已接入 Expander
 //
 // 流水线：Reader → Expander → Analyzer → Evaluator → 打印
@@ -57,6 +58,7 @@ namespace {
     }
 }
 
+// Bonus: A（尾递归）
 int main()
 {
     const bool interactive = stdin_is_terminal();
