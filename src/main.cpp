@@ -1,6 +1,6 @@
-// main.cpp —— Stage 4：交互循环（REPL = Read-Eval-Print Loop）
+// main.cpp —— Stage 5：交互循环（REPL = Read-Eval-Print Loop），已接入 Expander
 //
-// 流水线：Reader → Analyzer → Evaluator → 打印（Stage 5 会在 Reader 后插入 Expander）
+// 流水线：Reader → Expander → Analyzer → Evaluator → 打印
 //
 // 要点（README Subtask 4）：
 //   * 编译期环境、运行时全局环境在循环外创建一次，跨输入保留：(define x 10) 后 (+ x 1) 得 11；
@@ -9,6 +9,7 @@
 //     管道 / 重定向：不打印提示符，自动化测试才能可靠解析输出。
 #include "Analyzer.h"
 #include "Evaluator.h"
+#include "Expander.h"
 #include "Exception.h"
 #include "Frame.h"
 #include "Reader.h"
@@ -62,6 +63,7 @@ int main()
     Reader::CharStream input(std::cin);
     Frame::CompileEnv compile_env;
     std::shared_ptr<Frame::Env> global_env = Evaluator::make_global_environment(compile_env);
+    Expander::Expander expander;  // 宏表等状态要跨输入保留，所以也只建一次
 
     for (;;) {
         if (interactive) std::cout << "scheme> " << std::flush;  // 先提示，再阻塞
@@ -78,7 +80,11 @@ int main()
         }
 
         try {
-            const AST::ASTNode ast = Analyzer::analyze(source, compile_env);
+            const auto expanded = expander.expand_top_level(source);
+            // 宏定义只登记规则、不产生表达式：不分析、不打印
+            expander.register_aliases(compile_env);
+            if (!expanded) continue;
+            const AST::ASTNode ast = Analyzer::analyze(*expanded, compile_env);
             const Datum_Utility::Datum value = Evaluator::evaluate(*ast, *global_env, true);
             if (value.getType() != Datum_Utility::Datum_Type::D_Void) {
                 value.base->write(std::cout);
