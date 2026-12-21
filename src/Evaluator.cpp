@@ -1,5 +1,7 @@
+// Evaluator.cpp —— Stage 2 版本：仍是官方占位，只多了 AST 节点 eval 的占位实现，
+// 目的是让 Stage 2 能链接通过（纯虚函数 eval 必须有实现）。Stage 3 会整体替换本文件。
 #include "Evaluator.h"
-#include "Analyzer.h"
+#include "AST.h"
 
 #include <ostream>
 #include <stdexcept>
@@ -64,4 +66,17 @@ namespace Evaluator {
         // TODO Evaluation: install primitive names and values in matching slots.
         evaluation_not_implemented();
     }
+}
+
+// ---- Stage 2：AST 节点的 eval 先抛"未实现"，ANALYZER 模式不会调用它们 ----
+namespace AST {
+    using Evaluator::EvalResult;
+    EvalResult ConstantNode::eval(Frame::Env&, bool) const { evaluation_not_implemented(); }
+    EvalResult VariableNode::eval(Frame::Env&, bool) const { evaluation_not_implemented(); }
+    EvalResult IfNode::eval(Frame::Env&, bool) const { evaluation_not_implemented(); }
+    EvalResult BeginNode::eval(Frame::Env&, bool) const { evaluation_not_implemented(); }
+    EvalResult DefineNode::eval(Frame::Env&, bool) const { evaluation_not_implemented(); }
+    EvalResult SetNode::eval(Frame::Env&, bool) const { evaluation_not_implemented(); }
+    EvalResult LambdaNode::eval(Frame::Env&, bool) const { evaluation_not_implemented(); }
+    EvalResult ApplicationNode::eval(Frame::Env&, bool) const { evaluation_not_implemented(); }
 }
