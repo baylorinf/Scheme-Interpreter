@@ -1,4 +1,5 @@
 #include "Frame.h"
+#include "Exception.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -73,27 +74,48 @@ namespace Frame {
         root->introduced_aliases.insert_or_assign(introduced, original);
     }
 
-    Env::Env(std::shared_ptr<Env>)
-    {
-        // TODO Evaluation: initialize a runtime frame and its enclosing environment.
-        throw std::logic_error("Runtime environment is not implemented");
+    // ---------------- 运行时环境 Env（Stage 3） ----------------
+    namespace {
+        bool assigned(const Datum_Utility::Datum& value) { return value.base != nullptr; }
+        Datum_Utility::Datum unassigned() { return Datum_Utility::Datum(static_cast<Datum_Utility::DatumBase*>(nullptr)); }
     }
 
-    Datum_Utility::Datum Env::get(int, int) const
+    Env::Env(std::shared_ptr<Env> parent) : parent(std::move(parent)) {}
+
+    const Env& Env::frame_at(int depth) const
     {
-        // TODO Evaluation: retrieve the binding at the lexical address.
-        throw std::logic_error("Runtime environment lookup is not implemented");
+        const Env* frame = this;
+        for (int i = 0; i < depth; ++i) {
+            if (!frame->parent) throw SchemeException::Fatal_Error("lexical address depth out of range");
+            frame = frame->parent.get();
+        }
+        return *frame;
     }
 
-    void Env::set(int, int, Datum_Utility::Datum)
+    Datum_Utility::Datum Env::get(int depth, int index) const
     {
-        // TODO Evaluation: update the binding at the lexical address.
-        throw std::logic_error("Runtime environment assignment is not implemented");
+        const Env& frame = frame_at(depth);
+        if (index < 0 || static_cast<size_t>(index) >= frame.slots.size() || !assigned(frame.slots[index]))
+            throw SchemeException::Evaluator_Error("variable used before it has a value");
+        return frame.slots[index];
     }
 
-    void Env::add(Datum_Utility::Datum)
+    void Env::set(int depth, int index, Datum_Utility::Datum value)
     {
-        // TODO Evaluation: add a binding in the current frame.
-        throw std::logic_error("Runtime environment binding is not implemented");
+        // frame_at 返回 const 引用；这里的帧确实属于本环境链，可以安全修改
+        Env& frame = const_cast<Env&>(frame_at(depth));
+        if (index < 0 || static_cast<size_t>(index) >= frame.slots.size() || !assigned(frame.slots[index]))
+            throw SchemeException::Evaluator_Error("set! of a variable that has no value yet");
+        frame.slots[index] = std::move(value);
+    }
+
+    void Env::add(Datum_Utility::Datum value) { slots.push_back(std::move(value)); }
+
+    void Env::define(int index, Datum_Utility::Datum value)
+    {
+        if (index < 0) throw SchemeException::Fatal_Error("negative slot index");
+        // 分析期登记过但运行失败的 define 会留下空洞，用"未赋值"占位补齐
+        if (static_cast<size_t>(index) >= slots.size()) slots.resize(static_cast<size_t>(index) + 1, unassigned());
+        slots[index] = std::move(value);
     }
 }
