@@ -55,6 +55,8 @@ namespace Reader
         explicit CharStream(std::istream&);
         [[nodiscard]]int peek() const;
         int get();
+        // Stage 1b 新增：当前行号，只用于拼更友好的错误信息（CR 加分项）。
+        [[nodiscard]]int line() const { return line_; }
     private:
         std::istream& in_;
         int line_ = 1;
