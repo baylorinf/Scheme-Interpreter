@@ -1,4 +1,4 @@
-// Bonus 选择：A 尾递归（proper tail recursion，实现见 src/Evaluator.cpp 的 TailCall 蹦床）
+// Bonus 选择：A 尾递归（src/Evaluator.cpp 的 TailCall 蹦床）、B 垃圾回收（src/GarbageCollector.cpp）、D Git 历史；验收见 test/bonus/README.md
 // main.cpp —— Stage 5：交互循环（REPL = Read-Eval-Print Loop），已接入 Expander
 //
 // 流水线：Reader → Expander → Analyzer → Evaluator → 打印
@@ -58,7 +58,7 @@ namespace {
     }
 }
 
-// Bonus: A（尾递归）
+// Bonus: A（尾递归）、B（垃圾回收）、D（Git 历史）
 int main()
 {
     const bool interactive = stdin_is_terminal();
