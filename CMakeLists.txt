@@ -13,7 +13,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 # PUBLIC：使用 UTILITY 的目标也能找到 include/ 下的头文件。
-add_library(UTILITY STATIC src/Exception.cpp src/Frame.cpp src/Datum.cpp)
+add_library(UTILITY STATIC src/Exception.cpp src/Frame.cpp src/Datum.cpp src/GarbageCollector.cpp)
 target_include_directories(UTILITY PUBLIC "${PROJECT_SOURCE_DIR}/include")
 
 # 后续阶段虽然还只是占位，也要一起链接：两个入口会引用它们。

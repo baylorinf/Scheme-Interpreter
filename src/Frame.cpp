@@ -1,5 +1,6 @@
 #include "Frame.h"
 #include "Exception.h"
+#include "GarbageCollector.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -80,7 +81,9 @@ namespace Frame {
         Datum_Utility::Datum unassigned() { return Datum_Utility::Datum(static_cast<Datum_Utility::DatumBase*>(nullptr)); }
     }
 
-    Env::Env(std::shared_ptr<Env> parent) : parent(std::move(parent)) {}
+    Env::Env(std::shared_ptr<Env> parent) : parent(std::move(parent)) { GarbageCollector::track(*this); }
+
+    Env::~Env() { GarbageCollector::untrack(*this); }
 
     const Env& Env::frame_at(int depth) const
     {

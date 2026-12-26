@@ -1,0 +1,9 @@
+sending command leak_check summary any to pid 454
+==454== LEAK SUMMARY:
+==454==    definitely lost: 0 bytes in 0 blocks
+==454==    indirectly lost: 0 bytes in 0 blocks
+==454==      possibly lost: 448,520 bytes in 7,588 blocks
+==454==    still reachable: 111,592 bytes in 196 blocks
+==454==         suppressed: 0 bytes in 0 blocks
+==454== To see details of leaked memory, give 'full' arg to leak_check
+==454== 
