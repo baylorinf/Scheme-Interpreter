@@ -3,6 +3,7 @@
 
 #include "Datum.h"
 
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -33,8 +34,12 @@ namespace Frame {
         // 槽位里 base 为空的 Datum 表示"名字已在分析期登记，但还没有值"
         //（例如 define 的初值在运行时出错）。读取这种槽位会报错。
         std::vector<Datum_Utility::Datum> slots;
+        std::size_t gc_index = 0;  // 在垃圾回收器登记表里的下标（Bonus B）
 
         explicit Env(std::shared_ptr<Env> = {});
+        ~Env();
+        Env(const Env&) = delete;             // 登记表里存的是地址，帧不能复制
+        Env& operator=(const Env&) = delete;
         Datum_Utility::Datum get(int depth, int index) const;
         void set(int depth, int index, Datum_Utility::Datum);   // set!：槽位必须已有值
         void add(Datum_Utility::Datum);                          // 追加一个槽位（绑定参数）

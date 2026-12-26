@@ -59,6 +59,7 @@ namespace Evaluator {
         ClosureProcedure(std::vector<std::string>, std::optional<std::string>,
             std::vector<ASTNode>, std::shared_ptr<Env>);
         EvalResult apply(const std::vector<Datum>&, Env&) const override;
+        const std::shared_ptr<Env>& environment() const { return captured_environment; }
     };
 
     Datum evaluate(const ASTNodeBase&, Env&, bool tail_position = false);

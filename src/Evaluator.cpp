@@ -24,6 +24,7 @@
 #include "AST.h"
 #include "DatumHelpers.h"
 #include "Exception.h"
+#include "GarbageCollector.h"
 
 #include <cstdint>
 #include <iostream>
@@ -80,6 +81,9 @@ namespace Evaluator {
             throw SchemeException::Evaluator_Error(
                 "procedure expects " + std::string(rest_parameter ? "at least " : "") +
                 std::to_string(required) + " argument(s), got " + std::to_string(arguments.size()));
+
+        // Bonus B：此刻实参、闭包和各层环境都由 C++ 栈上的 shared_ptr 持有，可以安全回收
+        GarbageCollector::allocated(1 + arguments.size());
 
         // 新帧的槽位顺序 = Analyzer 中 CompileEnv(&env, names) 的顺序：固定参数，然后 rest
         auto frame = std::make_shared<Env>(captured_environment);
@@ -370,10 +374,16 @@ namespace Evaluator {
             def("<=", comparison("<=", [](std::int64_t a, std::int64_t b) { return a <= b; }));
             def(">=", comparison(">=", [](std::int64_t a, std::int64_t b) { return a >= b; }));
 
-            def("cons", primitive("cons", 2, 2, [](const Arguments& args) { return cons(args[0], args[1]); }));
+            def("cons", primitive("cons", 2, 2, [](const Arguments& args) {
+                GarbageCollector::allocated(1);
+                return cons(args[0], args[1]);
+            }));
             def("car", primitive("car", 1, 1, [](const Arguments& args) { return car(pair_argument("car", args[0])); }));
             def("cdr", primitive("cdr", 1, 1, [](const Arguments& args) { return cdr(pair_argument("cdr", args[0])); }));
-            def("list", primitive("list", 0, unlimited, [](const Arguments& args) { return list_from(args); }));
+            def("list", primitive("list", 0, unlimited, [](const Arguments& args) {
+                GarbageCollector::allocated(args.size());
+                return list_from(args);
+            }));
 
             def("pair?", predicate("pair?", [](const Datum& v) { return is_pair(v); }));
             def("null?", predicate("null?", [](const Datum& v) { return is_nil(v); }));
